@@ -1,0 +1,419 @@
+\documentclass[11pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\geometry{margin=1in}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows, positioning, shadows, trees, mindmap, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{titlesec}
+
+% Colors
+\definecolor{primary}{RGB}{0, 102, 204}
+\definecolor{secondary}{RGB}{255, 153, 51}
+\definecolor{accent}{RGB}{0, 153, 76}
+\definecolor{lightgray}{RGB}{240, 240, 240}
+
+% Header/Footer
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\textcolor{gray}{Lecture 12: Word Senses \& WordNet}}
+\lhead{\textcolor{gray}{Natural Language Processing}}
+\cfoot{\thepage}
+
+% Custom Environments
+\newtcolorbox{storybox}[1][]{
+    colback=lightgray,
+    colframe=primary,
+    fonttitle=\bfseries,
+    title={#1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxed title style={colback=primary},
+    breakable
+}
+
+\newtcolorbox{conceptbox}[1][]{
+    colback=white,
+    colframe=accent,
+    fonttitle=\bfseries,
+    title={Key Concept: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxed title style={colback=accent},
+    breakable
+}
+
+\newtcolorbox{analogybox}[1][]{
+    colback=white!95!yellow,
+    colframe=secondary,
+    fonttitle=\bfseries,
+    title={Analogy Time: #1},
+    enhanced,
+    attach boxed title to top left={yshift=-2mm, xshift=2mm},
+    boxed title style={colback=secondary},
+    breakable
+}
+
+\title{\textbf{\huge The Hidden Map of Language} \\ \Large A Journey into Word Senses, Relations, and WordNet}
+\author{\textit{Based on the lectures of Dr. Chetana Gavankar}}
+\date{}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Introduction: The Chaos of Meaning}
+Imagine you walk into a room and say, \textbf{"I'm going to the bank."}
+
+A friend might picture you walking towards a river to fish. Another might imagine you depositing a check. This ambiguity is the heart of the problem we're solving today. Computers, unlike humans, don't have the shared context of "going to the bank" usually implying finance unless we're carrying a fishing rod.
+
+Today, we will unravel:
+\begin{itemize}
+    \item \textbf{Word Senses:} The atomic units of meaning.
+    \item \textbf{Relations:} How words are connected (like a family tree).
+    \item \textbf{WordNet:} The grand map of these connections.
+    \item \textbf{Word Sense Disambiguation (WSD):} The detective work of figuring out which "bank" we mean.
+\end{itemize}
+
+\section{Part 1: The Ambiguity of Language}
+
+\begin{storybox}[The Tale of Two Banks]
+Imagine our protagonist, the word \textbf{"Bank"}. By day, Bank is a serious, suit-wearing financial institution holding your investments. But on the weekends, Bank relaxes by the river, becoming a muddy slope where you can sit and fish.
+
+These are not two different people; they are the same spelling, the same pronunciation, but two completely different \textit{lives}. In NLP, we call these different lives \textbf{Senses}.
+\end{storybox}
+
+\subsection{The Anatomy of a Word}
+
+Before we dive deeper, let's define our terms. Words aren't just strings of letters; they have structure.
+
+\begin{conceptbox}[Lexeme, Lemma, and Sense]
+\begin{itemize}
+    \item \textbf{Lexeme:} An entry in the dictionary (lexicon) that pairs a form (spelling/sound) with a meaning.
+    \item \textbf{Lemma:} The "citation form" or the dictionary headword. Think of it as the representative of the word family.
+    \begin{itemize}
+        \item \textit{Example:} "Carpet" is the lemma for "carpets". "Sing" is the lemma for "singing, sang, sung".
+    \end{itemize}
+    \item \textbf{Sense:} A discrete representation of one aspect of the meaning of a word.
+\end{itemize}
+\end{conceptbox}
+
+\subsection{The Web of Relationships}
+
+Words don't live in isolation. They have relationships with each other, much like people in a community.
+
+\subsubsection{1. Homonymy: The Identical Strangers}
+\begin{analogybox}[The Doppelgangers]
+Homonyms are like two strangers who happen to look exactly alike (same spelling/sound) but are completely unrelated. They don't share DNA; they just share a face.
+\end{analogybox}
+
+\textbf{Example:}
+\begin{itemize}
+    \item \textbf{Bat} (the wooden stick used in sports)
+    \item \textbf{Bat} (the flying mammal)
+\end{itemize}
+These words share a form (phonological or orthographic) but have unrelated, distinct meanings. This causes huge headaches for:
+\begin{itemize}
+    \item \textit{Text-to-Speech:} "Bass" (fish) vs. "Bass" (instrument) are pronounced differently!
+    \item \textit{Information Retrieval:} Searching for "bat care" might give you tips on oiling a cricket bat or feeding a fruit bat.
+\end{itemize}
+
+\subsubsection{2. Polysemy: The Versatile Actor}
+Unlike Homonyms, Polysemous words are related. They are like an actor playing different roles that share a core essence.
+
+\textbf{Example:} "Bank" (financial institution) and "Bank" (building).
+\begin{itemize}
+    \item "The bank raised interest rates." (Institution)
+    \item "The bank is on Main Street." (Building)
+\end{itemize}
+Are these different senses? Yes. Are they related? Absolutely.
+
+\begin{center}
+\begin{tikzpicture}[
+    mindmap,
+    concept color=primary,
+    every node/.style={concept, execute at begin node=\hskip0pt},
+    root concept/.append style={
+        concept color=black,
+        fill=white,
+        line width=1ex,
+        text=black,
+        font=\large\bfseries
+    },
+    text=white,
+    grow cyclic,
+    level 1/.append style={level distance=4.5cm, sibling angle=120},
+    level 2/.append style={level distance=3cm, sibling angle=45}
+]
+
+\node [root concept] {Word Relationships}
+    child [concept color=secondary] { node {Homonymy}
+        child { node {Bat (Animal)} }
+        child { node {Bat (Stick)} }
+    }
+    child [concept color=accent] { node {Polysemy}
+        child { node {Wood (Forest)} }
+        child { node {Wood (Material)} }
+    }
+    child [concept color=primary] { node {Synonymy}
+        child { node {Big} }
+        child { node {Large} }
+    };
+\end{tikzpicture}
+\end{center}
+
+\subsubsection{3. Synonymy: The Twins}
+Synonyms are words with the same meaning in some or all contexts.
+\begin{itemize}
+    \item \textit{Couch / Sofa}
+    \item \textit{Big / Large}
+\end{itemize}
+\textbf{But wait!} Are they perfect twins?
+\begin{quote}
+    "Miss Nelson became a kind of \textbf{big} sister to Benjamin." \\
+    "Miss Nelson became a kind of \textbf{large} sister to Benjamin." (?)
+\end{quote}
+"Big" implies age or maturity here, while "large" implies size. So, true synonymy is rare. It's a relationship between \textit{senses}, not just words.
+
+\subsubsection{4. Hyponymy & Hypernymy: The Family Tree}
+This is the "is-a" relationship.
+
+\begin{itemize}
+    \item \textbf{Hyponym:} The specific child (Subclass). E.g., \textit{Mango} is a hyponym of \textit{Fruit}.
+    \item \textbf{Hypernym:} The general parent (Superordinate). E.g., \textit{Vehicle} is a hypernym of \textit{Car}.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[
+    level 1/.style={sibling distance=5cm},
+    level 2/.style={sibling distance=2.5cm},
+    edge from parent/.style={draw, ->, thick, blue},
+    every node/.style={draw, rounded corners, fill=blue!10, text width=2cm, align=center}
+]
+\node {Vehicle (Hypernym)}
+    child { node {Car (Hyponym)}
+        child { node {Sedan} }
+        child { node {SUV} }
+    }
+    child { node {Bike (Hyponym)}
+        child { node {Mountain Bike} }
+        child { node {Road Bike} }
+    };
+\end{tikzpicture}
+\end{center}
+
+\section{Part 2: The Map of Meaning - WordNet}
+
+\begin{storybox}[The GPS of Language]
+If words are cities and villages, how do we find the roads connecting them? We need a map.
+
+Enter \textbf{WordNet}. Created at Princeton, WordNet is not just a dictionary. It's a massive, hierarchically organized lexical database. It's the Google Maps of English.
+\end{storybox}
+
+\subsection{The Building Block: The Synset}
+In a normal dictionary, the unit is a word. In WordNet, the unit is a \textbf{Synset} (Synonym Set).
+
+\begin{conceptbox}[What is a Synset?]
+A synset is a group of synonyms that represent the \textit{same concept}.
+\begin{itemize}
+    \item \textbf{Example:} \{chump, fool, gull, mark, patsy\}
+    \item \textbf{Gloss:} A person who is gullible and easy to take advantage of.
+\end{itemize}
+WordNet doesn't just link words; it links \textit{concepts}.
+\end{conceptbox}
+
+\subsection{Navigating the Hierarchy}
+WordNet is organized like a massive tree (or rather, a graph). Nouns, Verbs, Adjectives, and Adverbs live in their own hierarchies.
+
+\subsubsection{Noun Relations}
+\begin{itemize}
+    \item \textbf{Hypernym:} The parent (Vehicle is a hypernym of Car).
+    \item \textbf{Hyponym:} The child (Car is a hyponym of Vehicle).
+    \item \textbf{Meronym:} The "part-of" relationship.
+    \begin{itemize}
+        \item \textit{Part Meronym:} Wheel is a part of a Car.
+        \item \textit{Member Meronym:} Faculty is a member of a Committee.
+    \end{itemize}
+    \item \textbf{Antonym:} Opposites (Dark vs. Light).
+\end{itemize}
+
+\subsubsection{Verb Relations}
+\begin{itemize}
+    \item \textbf{Hypernym:} To Move is a hypernym of To Walk.
+    \item \textbf{Troponym:} The specific "manner" of doing something. (To March is a troponym of To Walk).
+    \item \textbf{Entailment:} If you Snore, it entails you Sleep.
+\end{itemize}
+
+\subsection{Visualizing the Map}
+Let's see what a slice of this map looks like.
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=2cm,
+    every node/.style={draw, rectangle, rounded corners, align=center, fill=white, drop shadow},
+    arrow/.style={->, thick, >=stealth}
+]
+
+% Nodes
+\node (entity) [fill=gray!20] {Entity};
+\node (organism) [below=of entity] {Organism};
+\node (animal) [below=of organism] {Animal};
+\node (mammal) [below=of animal] {Mammal};
+\node (feline) [below left=of mammal] {Feline};
+\node (canine) [below right=of mammal] {Canine};
+\node (cat) [below=of feline, fill=secondary!20] {Cat (House Cat)};
+\node (lion) [left=of cat, fill=secondary!20] {Lion};
+\node (dog) [below=of canine, fill=secondary!20] {Dog};
+
+% Edges (Hypernyms pointing UP usually, but here we show hierarchy down)
+\draw [arrow] (entity) -- (organism);
+\draw [arrow] (organism) -- (animal);
+\draw [arrow] (animal) -- (mammal);
+\draw [arrow] (mammal) -- (feline);
+\draw [arrow] (mammal) -- (canine);
+\draw [arrow] (feline) -- (cat);
+\draw [arrow] (feline) -- (lion);
+\draw [arrow] (canine) -- (dog);
+
+% Relations Labels
+\node [draw=none, fill=none, right=0.5cm of animal] {\textit{Is-A Hierarchy}};
+
+% Meronym Example
+\node (paw) [below=of cat, fill=accent!20] {Paw};
+\draw [arrow, dashed] (cat) -- node[right, font=\footnotesize] {Has-Part} (paw);
+
+\end{tikzpicture}
+\end{center}
+
+\begin{analogybox}[The Depth of Specificity]
+Notice how "Entity" is vague, but as you go down, it gets specific.
+\begin{itemize}
+    \item \textbf{Root:} Entity (100\% abstraction)
+    \item \textbf{Leaf:} Cat (Concrete reality)
+\end{itemize}
+The deeper you go, the more information you have.
+\end{analogybox}
+
+\section{Part 3: The Detective Work - Word Sense Disambiguation (WSD)}
+
+\begin{storybox}[The Case of the Ambiguous Bass]
+Imagine you are Sherlock Holmes. You find a note: "He caught a huge bass."
+
+Is it a fish? Is it an instrument? Without context, it's impossible. But what if the note says: "He caught a huge bass \textbf{in the river}."?
+
+Aha! "River" is the clue. This detective work is what we call \textbf{Word Sense Disambiguation (WSD)}.
+\end{storybox}
+
+\subsection{The WSD Task}
+Given:
+\begin{enumerate}
+    \item A word in context (e.g., "The \textbf{bank} can guarantee deposits...").
+    \item A fixed inventory of potential senses (e.g., Sense 1: Finance, Sense 2: River).
+\end{enumerate}
+The Goal: Decide which sense applies.
+
+\begin{conceptbox}[Two Types of Investigations]
+\begin{itemize}
+    \item \textbf{Lexical Sample Task:} You focus on a specific suspect. (Disambiguate "bank" and "plant" only).
+    \item \textbf{All-Words Task:} You must solve the mystery for \textit{every single word} in the text. Harder!
+\end{itemize}
+\end{conceptbox}
+
+\subsection{The Baseline: Just Guess the Popular One}
+Before we use fancy algorithms, let's try a simple trick: Just pick the sense that appears most often.
+\begin{itemize}
+    \item \textbf{Most Frequent Sense (MFS):} In WordNet, senses are ordered by frequency. Sense 1 is the most common.
+    \item \textbf{Surprise:} This is a tough baseline to beat! If 80\% of "banks" are financial, guessing "financial" is 80\% accurate.
+\end{itemize}
+
+\subsection{Supervised Learning: Training the Detective}
+We can train a machine learning classifier (like SVM or Naive Bayes) using labeled examples. We extract \textbf{features} from the context.
+
+\begin{analogybox}[Clues in the Window]
+Imagine looking through a window around the target word. The words inside are your clues.
+\end{analogybox}
+
+\subsubsection{Feature Types}
+\begin{itemize}
+    \item \textbf{Collocational Features:} Specific words at specific positions. (e.g., "word to the left is 'river'").
+    \item \textbf{Bag-of-Words Features:} Just counts of words in the window, ignoring position. (e.g., "fish" appears 2 times).
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    every node/.style={draw, rectangle, rounded corners, align=center, fill=white, drop shadow},
+    arrow/.style={->, thick, >=stealth}
+]
+
+\node (target) [fill=primary!20, font=\bfseries] {BASS};
+\node (w1) [left=of target] {huge};
+\node (w2) [left=of w1] {caught};
+\node (w3) [right=of target] {in};
+\node (w4) [right=of w3] {river};
+
+\draw [dashed, thick, red] ($(w2.north west)+(-0.2,0.2)$) rectangle ($(w4.south east)+(0.2,-0.2)$);
+\node [above=0.5cm of target, draw=none, fill=none] {\textbf{Context Window}};
+
+\end{tikzpicture}
+\end{center}
+
+\subsection{The Lesk Algorithm: Knowledge is Power}
+What if we don't have labeled training data? We can use a dictionary (like WordNet) directly.
+
+\begin{conceptbox}[The Lesk Intuition]
+The correct sense's definition (gloss) probably shares words with the context.
+\end{conceptbox}
+
+\textbf{Example:}
+\begin{itemize}
+    \item \textbf{Context:} "The \textit{bank} can guarantee \textbf{deposits}..."
+    \item \textbf{Sense 1 (Finance):} "...financial institution that accepts \textbf{deposits}..."
+    \item \textbf{Sense 2 (River):} "...sloping land beside a body of water..."
+\end{itemize}
+\textbf{Overlap:} "deposits". \textbf{Winner:} Sense 1.
+
+\begin{center}
+\begin{tikzpicture}
+    \begin{axis}[
+        ybar,
+        symbolic x coords={Sense 1 (Finance), Sense 2 (River)},
+        xtick=data,
+        ylabel={Word Overlap Count},
+        nodes near coords,
+        ymin=0, ymax=5,
+        width=8cm, height=6cm,
+        bar width=30pt,
+        enlarge x limits=0.5
+    ]
+    \addplot[fill=primary] coordinates {({Sense 1 (Finance)},3) ({Sense 2 (River)},0)};
+    \end{axis}
+\end{tikzpicture}
+\end{center}
+
+\subsection{Wikipedia as a Resource}
+We can also use Wikipedia! Wikipedia pages are like senses. Links (e.g., \texttt{[[Bar (Law)]]} vs. \texttt{[[Bar (Music)]]}) act as labeled data. This helps us build massive datasets for training.
+
+\section{Conclusion}
+We have journeyed from the atomic ambiguity of a single word to the vast network of WordNet, and finally to the algorithms that help machines understand meaning.
+\begin{itemize}
+    \item Words are ambiguous.
+    \item WordNet maps their relations.
+    \item WSD algorithms (Supervised & Lesk) solve the ambiguity using context.
+\end{itemize}
+
+\end{document}
